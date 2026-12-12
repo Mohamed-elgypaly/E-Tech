@@ -22,17 +22,19 @@ async def get_current_user(
     )
     try:
         payload = jwt.decode(token, settings.SECRET_KEY, algorithms=[ALGORITHM])
-        user_id: str = payload.get("sub")
-        if user_id is None:
+        raw_sub = payload.get("sub")
+        if raw_sub is None:
             raise credentials_exception
-    except JWTError:
+        user_id = int(raw_sub)
+    except (JWTError, ValueError, TypeError):
         raise credentials_exception
-    
+
     user_repo = UserRepository(db)
-    user = await user_repo.get(id=int(user_id))
+    user = await user_repo.get(id=user_id)
     if user is None:
         raise credentials_exception
     return user
+
 
 def get_current_active_user(
     current_user: Annotated[User, Depends(get_current_user)],
@@ -41,15 +43,14 @@ def get_current_active_user(
         raise HTTPException(status_code=400, detail="Inactive user")
     return current_user
 
+
 class RoleChecker:
     def __init__(self, allowed_roles: list[str]):
         self.allowed_roles = allowed_roles
 
-    def __call__(self, user: Annotated[User, Depends(get_current_active_user)]):
-        # For simplicity, assuming User model has a 'role' field or is_superuser
-        if user.is_superuser:
+    def __call__(self, user: Annotated[User, Depends(get_current_active_user)]) -> User:
+        if user.is_superuser or getattr(user, "role", None) in self.allowed_roles:
             return user
-        # In a real app, check user.role in self.allowed_roles
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
             detail="The user doesn't have enough privileges",

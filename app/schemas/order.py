@@ -1,10 +1,13 @@
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field
+
 
 class OrderBase(BaseModel):
     total_amount: float = Field(..., gt=0)
 
+
 class OrderCreate(OrderBase):
     pass
+
 
 class OrderResponse(OrderBase):
     id: int
@@ -12,5 +15,4 @@ class OrderResponse(OrderBase):
     status: str
     idempotency_key: str
 
-    class Config:
-        from_attributes = True
+    model_config = ConfigDict(from_attributes=True)
